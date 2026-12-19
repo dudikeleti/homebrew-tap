@@ -1,0 +1,60 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Apple silicon runners: the oldest and the newest macOS that GitHub offers.
+        os: [macos-15, macos-latest]
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      # Audit asks GitHub's API about the homepage and the download; unauthenticated, a shared runner hits its limit.
+      HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # A pull request tests its own files. Otherwise the install below taps from GitHub, as the README's command does.
+      - name: Tap this repository
+        run: |
+          brew update
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+            brew tap dudikeleti/tap "$GITHUB_WORKSPACE"
+          fi
+
+      # Before anything trusts the tap: the fully qualified name, as the README gives it, trusts only the cask.
+      - name: Install, run and uninstall
+        run: bash .github/scripts/test-cask.sh dudikeleti/tap/dumpminer
+
+      - name: Style
+        run: |
+          brew trust dudikeleti/tap
+          brew style dudikeleti/tap
+
+      - name: Audit
+        run: |
+          # DumpMiner 2.0.0's app declares macOS 13, but the .NET host in it needs macOS 14, which the cask requires.
+          except=()
+          if grep -qx '  version "2.0.0"' "$(brew --repository dudikeleti/tap)/Casks/dumpminer.rb"; then
+            except=(--except=min_os)
+          fi
+          brew audit --cask --strict --online "${except[@]}" dudikeleti/tap/dumpminer
+          brew livecheck --cask dudikeleti/tap/dumpminer
