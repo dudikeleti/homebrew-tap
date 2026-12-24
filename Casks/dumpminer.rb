@@ -1,6 +1,6 @@
 cask "dumpminer" do
-  version "2.1.0"
-  sha256 "7257bebcc2613e621d7dfc36b0292e336fe00ba29d46f517a7e8e29d3aa5667c"
+  version "2.2.0"
+  sha256 "b28cf4ce67810d996ec442e1741e40a4cae6689b41afb8d0ca83d6d451bf8a01"
 
   url "https://github.com/dudikeleti/DumpMiner/releases/download/v#{version}/DumpMiner_#{version}_aarch64.dmg"
   name "DumpMiner"
